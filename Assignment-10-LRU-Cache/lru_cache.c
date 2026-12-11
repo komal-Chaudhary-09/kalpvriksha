@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +37,7 @@ void addToMap(Node* n) {
 
 void removeFromMap(int key) {
     Node** pp = &table[hashKey(key)];
+
     while (*pp != NULL) {
         if ((*pp)->key == key) {
             *pp = (*pp)->hnext;
@@ -46,10 +48,17 @@ void removeFromMap(int key) {
 }
 
 Node* newNode(int key, const char* data) {
-    Node* n = (Node*)malloc(sizeof(Node));
+    Node* n = malloc(sizeof(Node));
+
+    if (n == NULL)
+        return NULL;
+
     n->key = key;
     strcpy(n->data, data);
-    n->prev = n->next = n->hnext = NULL;
+    n->prev = NULL;
+    n->next = NULL;
+    n->hnext = NULL;
+
     return n;
 }
 
@@ -67,37 +76,63 @@ void attachFront(Node* n) {
 
 void clearCache() {
     Node* cur = front;
+
     while (cur != NULL) {
         Node* temp = cur->next;
         free(cur);
         cur = temp;
     }
+
     front = rear = NULL;
     memset(table, 0, sizeof(table));
     count = 0;
 }
 
-void createCache(int capacity) {
+int createCache(int capacity) {
+    if (capacity < 0)
+        return 0;
+
+    Node* newFront = newNode(-1, "");
+    if (newFront == NULL)
+        return 0;
+
+    Node* newRear = newNode(-1, "");
+    if (newRear == NULL) {
+        free(newFront);
+        return 0;
+    }
+
+    newFront->next = newRear;
+    newRear->prev = newFront;
+
     if (front != NULL)
         clearCache();
+
+    front = newFront;
+    rear = newRear;
     cap = capacity;
-    front = newNode(-1, "");
-    rear = newNode(-1, "");
-    front->next = rear;
-    rear->prev = front;
+
+    return 1;
 }
 
 char* get(int key) {
     Node* n = findNode(key);
+
     if (n == NULL)
         return NULL;
+
     detach(n);
     attachFront(n);
+
     return n->data;
 }
 
 void put(int key, const char* value) {
+    if (cap <= 0)
+        return;
+
     Node* n = findNode(key);
+
     if (n != NULL) {
         strcpy(n->data, value);
         detach(n);
@@ -105,15 +140,20 @@ void put(int key, const char* value) {
         return;
     }
 
+    n = newNode(key, value);
+
+    if (n == NULL)
+        return;
+
     if (count == cap) {
         Node* last = rear->prev;
+
         detach(last);
         removeFromMap(last->key);
         free(last);
         count--;
     }
 
-    n = newNode(key, value);
     attachFront(n);
     addToMap(n);
     count++;
@@ -128,20 +168,31 @@ int main() {
 
         if (strcmp(cmd, "createCache") == 0) {
             int size;
-            scanf("%d", &size);
-            createCache(size);
+
+            if (scanf("%d", &size) != 1)
+                break;
+
+            if (!createCache(size))
+                printf("Cache creation failed\n");
         }
         else if (strcmp(cmd, "put") == 0) {
             int key;
             char data[256];
-            scanf("%d %255s", &key, data);
+
+            if (scanf("%d %255s", &key, data) != 2)
+                break;
+
             if (front != NULL)
                 put(key, data);
         }
         else if (strcmp(cmd, "get") == 0) {
             int key;
-            scanf("%d", &key);
+
+            if (scanf("%d", &key) != 1)
+                break;
+
             char* res = (front != NULL) ? get(key) : NULL;
+
             if (res != NULL)
                 printf("%s\n", res);
             else
@@ -151,5 +202,6 @@ int main() {
 
     if (front != NULL)
         clearCache();
+
     return 0;
 }
